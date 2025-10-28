@@ -1,0 +1,19 @@
+# 1. Secrets
+# This is critical: ignore your API keys and credentials
+.env
+
+# 2. Python Cache
+# Ignore the compiled Python files folder
+__pycache__/
+
+# 3. User Uploads
+# Ignore the folder where test images are saved
+uploads/
+
+# 4. Editor Settings
+# Ignore personal VSCode settings
+.vscode/
+
+# 5. macOS
+# Ignore system-specific metadata files
+.DS_Store
