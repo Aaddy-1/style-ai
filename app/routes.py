@@ -2,6 +2,8 @@ import os
 from flask import request, jsonify, send_from_directory
 from werkzeug.utils import secure_filename
 from app import app  # Import the app instance from __init__.py
+from app import services  # <-- ADD THIS
+import requests  # <-- ADD THIS (for exception handling)
 
 
 @app.route("/")
@@ -32,37 +34,34 @@ def api_search():
         filepath = os.path.join(app.config["UPLOAD_FOLDER"], filename)
         file.save(filepath)
 
-        # --- MVP Placeholder ---
-        # In the next step, we will replace this placeholder
-        # with a call to services.py to get real API results.
+        # --- MVP Placeholder Replaced ---
+        try:
+            # Call the service to get REAL results
+            results = services.search_by_image(filepath)
 
-        # For now, just return a success message with the file path
-        return jsonify(
-            {
-                "message": "File uploaded successfully",
-                "query_image_path": filepath,
-                "results": [
-                    # Placeholder data
-                    {
-                        "id": 1,
-                        "image_url": "https://via.placeholder.com/300x400?text=Result+1",
-                        "source": "Placeholder Store",
-                    },
-                    {
-                        "id": 2,
-                        "image_url": "https://via.placeholder.com/300x400?text=Result+2",
-                        "source": "Placeholder Store",
-                    },
-                    {
-                        "id": 3,
-                        "image_url": "https://via.placeholder.com/300x400?text=Result+3",
-                        "source": "Placeholder Store",
-                    },
-                ],
-            }
-        )
+            return jsonify(
+                {
+                    "message": "File uploaded successfully",
+                    "query_image_path": filepath,
+                    "results": results,  # <-- Use real results
+                }
+            )
 
-    return jsonify({"error": "An unknown error occurred"}), 500
+        # Handle API errors (e.g., 500 from Lykdat, network issues)
+        except requests.exceptions.RequestException as e:
+            return (
+                jsonify({"error": f"API call failed: {str(e)}"}),
+                502,
+            )  # 502 Bad Gateway
+
+        # Handle our own errors (e.g., missing API key)
+        except ValueError as e:
+            return jsonify({"error": f"Configuration error: {str(e)}"}), 500
+
+        # Handle any other unexpected errors
+        except Exception as e:
+            return jsonify({"error": f"An unknown error occurred: {str(e)}"}), 500
+        # --- End of Replacement ---
 
 
 # Optional: Add a route to serve uploaded images

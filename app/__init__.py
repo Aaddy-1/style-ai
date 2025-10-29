@@ -1,5 +1,8 @@
 import os
 from flask import Flask
+from dotenv import load_dotenv
+
+load_dotenv()
 
 # Get the absolute path of the project's root directory
 BASE_DIR = os.path.abspath(os.path.dirname(os.path.dirname(__file__)))

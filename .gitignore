@@ -17,3 +17,6 @@ uploads/
 # 5. macOS
 # Ignore system-specific metadata files
 .DS_Store
+
+# 6. Miscellaneous
+raw_results.txt
