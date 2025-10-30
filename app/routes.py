@@ -39,10 +39,12 @@ def api_search():
             # Call the service to get REAL results
             results = services.search_by_image(filepath)
 
+            web_path = os.path.join("/uploads", filename)
+
             return jsonify(
                 {
                     "message": "File uploaded successfully",
-                    "query_image_path": filepath,
+                    "query_image_path": web_path,
                     "results": results,  # <-- Use real results
                 }
             )
