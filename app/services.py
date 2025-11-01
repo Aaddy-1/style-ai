@@ -1,5 +1,6 @@
 import os
 import requests
+from google.cloud import storage  # <-- ADD THIS IMPORT
 
 LYKDAT_API_URL = "https://cloudapi.lykdat.com/v1/global/search"
 
@@ -93,3 +94,40 @@ def _format_lykdat_results(raw_results):
             )
 
     return formatted_list
+
+
+storage_client = storage.Client()
+
+
+def upload_to_gcs(local_file_path, destination_blob_name):
+    """
+    Uploads a file to a GCS bucket and makes it public.
+
+    Args:
+        local_file_path (str): The path to the local file to upload.
+        destination_blob_name (str): The desired "filename" in the bucket.
+
+    Returns:
+        str: The public URL of the uploaded file.
+    """
+    try:
+        # Get the bucket name from an environment variable
+        bucket_name = os.environ.get("GCS_BUCKET_NAME")
+        if not bucket_name:
+            raise ValueError("GCS_BUCKET_NAME must be set in .env")
+
+        bucket = storage_client.bucket(bucket_name)
+        blob = bucket.blob(destination_blob_name)
+
+        # Upload the file
+        blob.upload_from_filename(local_file_path)
+
+        # # Make the file publicly accessible
+        # blob.make_public()
+
+        # Return the public URL
+        return blob.public_url
+
+    except Exception as e:
+        print(f"Failed to upload to GCS: {e}")
+        raise

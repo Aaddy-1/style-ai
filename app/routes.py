@@ -17,54 +17,51 @@ def index():
 @app.route("/api/search", methods=["POST"])
 def api_search():
     """
-    Handles the image upload and calls the search service.
+    Handles image upload, uploads to GCS, and calls the search service.
     """
     if "file" not in request.files:
         return jsonify({"error": "No file part"}), 400
 
     file = request.files["file"]
-
     if file.filename == "":
         return jsonify({"error": "No selected file"}), 400
 
     if file:
-        # Secure the filename (e.g., "my_shirt.jpg")
         filename = secure_filename(file.filename)
+        # 1. Save locally (temporarily)
+        local_filepath = os.path.join(app.config["UPLOAD_FOLDER"], filename)
+        file.save(local_filepath)
 
-        # Save the file to the 'uploads' folder
-        filepath = os.path.join(app.config["UPLOAD_FOLDER"], filename)
-        file.save(filepath)
-
-        # --- MVP Placeholder Replaced ---
         try:
-            # Call the service to get REAL results
-            results = services.search_by_image(filepath)
+            # 2. Upload to GCS to get a permanent URL
+            # We'll use the filename as the name in the bucket
+            permanent_gcs_url = services.upload_to_gcs(
+                local_file_path=local_filepath, destination_blob_name=filename
+            )
 
-            web_path = os.path.join("/uploads", filename)
+            # 3. Call the service to get REAL results
+            results = services.search_by_image(local_filepath)
 
+            # 4. Return the PERMANENT GCS URL in the response
             return jsonify(
                 {
                     "message": "File uploaded successfully",
-                    "query_image_path": web_path,
-                    "results": results,  # <-- Use real results
+                    # THE FIX: This is now a permanent GCS URL
+                    "query_image_path": permanent_gcs_url,
+                    "results": results,
                 }
             )
 
-        # Handle API errors (e.g., 500 from Lykdat, network issues)
         except requests.exceptions.RequestException as e:
-            return (
-                jsonify({"error": f"API call failed: {str(e)}"}),
-                502,
-            )  # 502 Bad Gateway
-
-        # Handle our own errors (e.g., missing API key)
-        except ValueError as e:
-            return jsonify({"error": f"Configuration error: {str(e)}"}), 500
-
-        # Handle any other unexpected errors
+            return (jsonify({"error": f"API call failed: {str(e)}"}), 502)
         except Exception as e:
-            return jsonify({"error": f"An unknown error occurred: {str(e)}"}), 500
-        # --- End of Replacement ---
+            # This will catch GCS upload errors or other issues
+            return (jsonify({"error": f"An error occurred: {str(e)}"}), 500)
+
+        finally:
+            # 5. (Optional but recommended) Clean up the local file
+            if os.path.exists(local_filepath):
+                os.remove(local_filepath)
 
 
 # Optional: Add a route to serve uploaded images
