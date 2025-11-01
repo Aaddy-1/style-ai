@@ -3,6 +3,7 @@ from flask import request, jsonify, send_from_directory
 from werkzeug.utils import secure_filename
 from app import app  # Import the app instance from __init__.py
 from app import services  # <-- ADD THIS
+from app import database
 import requests  # <-- ADD THIS (for exception handling)
 
 
@@ -72,3 +73,42 @@ def api_search():
 def uploaded_file(filename):
     """Serves a file from the uploads directory."""
     return send_from_directory(app.config["UPLOAD_FOLDER"], filename)
+
+
+@app.route("/api/feedback", methods=["POST"])
+def api_feedback():
+    """
+    Handles POST requests from the frontend to save user feedback data (like/dislike) to Firestore.
+    """
+    # 1. Get JSON data from the request body
+    data = request.get_json()
+
+    # 2. Check for required data fields
+    required_fields = ["query_image_path", "item_id", "feedback", "item_metadata"]
+    if not all(field in data for field in required_fields):
+        return jsonify({"error": "Missing required feedback fields."}), 400
+
+    # 3. Call the Firestore saving function
+    success = database.save_user_feedback(
+        query_image_path=data["query_image_path"],
+        item_id=data["item_id"],
+        feedback=data["feedback"],
+        item_metadata=data["item_metadata"],
+    )
+
+    if success:
+        # Success response - data saved to Firestore
+        return (
+            jsonify({"message": f"Feedback '{data['feedback']}' saved successfully."}),
+            200,
+        )
+    else:
+        # Failure response - returns 500 if Firestore was not initialized or save failed
+        return (
+            jsonify(
+                {
+                    "error": "Failed to save feedback data to the database. Check server logs."
+                }
+            ),
+            500,
+        )

@@ -62,11 +62,17 @@ document.addEventListener('DOMContentLoaded', () => {
         const card = document.createElement('div');
         card.className = 'bg-white rounded-lg shadow-md overflow-hidden flex flex-col transition duration-300 hover:shadow-xl';
 
-        // Image Section
+        // ADD DATASET ATTRIBUTES HERE to store metadata needed for feedback payload
+        card.dataset.imageUrl = result.image_url;
+        card.dataset.source = result.source;
+        card.dataset.url = result.url;
+        
+        // ... rest of the card content (the innerHTML block) remains the same ...
+        // Ensure the img tag uses object-contain and the feedback buttons are inside.
         card.innerHTML = `
-            <div class="h-48 sm:h-56 overflow-hidden">
-                <a href="${result.url}" target="_blank">
-                    <img src="${result.image_url}" alt="Similar Product Image" class="w-full h-full object-cover transform hover:scale-105 transition duration-500 ease-in-out">
+            <div class="h-48 sm:h-56 overflow-hidden flex items-center justify-center bg-gray-100">
+                <a href="${result.url}" target="_blank" class="w-full h-full flex items-center justify-center">
+                    <img src="${result.image_url}" alt="Similar Product Image" class="max-w-full max-h-full object-contain transform hover:scale-105 transition duration-500 ease-in-out">
                 </a>
             </div>
             <div class="p-3 flex flex-col flex-grow">
@@ -111,29 +117,70 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     /** Handles the feedback loop (Like/Dislike clicks). */
-    const handleFeedback = (event) => {
+    // static/js/app.js (New handleFeedback function)
+
+    /** Handles the feedback loop (Like/Dislike clicks) and sends data to backend. */
+    const handleFeedback = async (event) => {
         const button = event.currentTarget;
         const productId = button.dataset.id;
         const feedback = button.dataset.feedback;
-
-        // In Phase 1, we just log this to the console.
-        // In Phase 2, this will be an AJAX call to save the data to Firestore.
-        console.log(`[Feedback Log] Query: ${uploadedImage.src}, Item ID: ${productId}, Feedback: ${feedback}`);
-
-        // Visual feedback to the user
         const card = button.closest('.shadow-md');
-        if (feedback === 'like') {
-            card.classList.add('border-2', 'border-green-500');
-            card.classList.remove('border-red-500');
-        } else {
-            card.classList.add('border-2', 'border-red-500');
-            card.classList.remove('border-green-500');
-        }
         
-        // Disable both buttons after one click on the same item
+        // Disable buttons immediately to prevent double-clicks
         button.parentElement.querySelectorAll('.feedback-btn').forEach(btn => btn.disabled = true);
         
-        showAlert(`Thanks for the feedback! Item ID ${productId} was marked as a "${feedback}". This data is being used to train your personal model.`, 'success');
+        // 1. Get metadata needed for the database from the HTML dataset
+        const itemMetadata = {
+            image_url: card.dataset.imageUrl,
+            source: card.dataset.source,
+            url: card.dataset.url,
+        };
+
+        const payload = {
+            // Anchor: The image the user searched with
+            query_image_path: uploadedImage.src, 
+            // Result Item: The product they are giving feedback on
+            item_id: productId, 
+            feedback: feedback,
+            item_metadata: itemMetadata,
+        };
+
+        try {
+            const response = await fetch('/api/feedback', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(payload),
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                // If backend returns an error (e.g., Firestore failed)
+                showAlert(`Feedback failed to save: ${data.error}`, 'error');
+                // Re-enable buttons if saving fails
+                button.parentElement.querySelectorAll('.feedback-btn').forEach(btn => btn.disabled = false); 
+                return;
+            }
+
+            // 2. Visual feedback (Success)
+            if (feedback === 'like') {
+                card.classList.add('border-2', 'border-green-500');
+                card.classList.remove('border-red-500');
+            } else {
+                card.classList.add('border-2', 'border-red-500');
+                card.classList.remove('border-green-500');
+            }
+            
+            showAlert(`Thanks for the feedback! Item ID ${productId} was marked as a "${feedback}". Data saved to Firestore.`, 'success');
+
+        } catch (error) {
+            console.error('Network error during feedback submission:', error);
+            showAlert('A network error occurred while saving feedback.', 'error');
+            // Re-enable buttons if network fails
+            button.parentElement.querySelectorAll('.feedback-btn').forEach(btn => btn.disabled = false); 
+        }
     };
 
     // --- Event Handlers ---
